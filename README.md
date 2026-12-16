@@ -1,863 +1,994 @@
+# Roblox Luau Style Guide
 
-# Lua Style Guide
+This guide sets the coding conventions for Roblox Luau in this project: scripts,
+LocalScripts and ModuleScripts that run in Roblox experiences. It started as a
+fork of the [LuaRocks Lua style guide](https://github.com/luarocks/lua-style-guide)
+and keeps its structure and much of its reasoning. Where Roblox practice is
+different, Roblox practice wins.
 
-This style guides lists the coding conventions used in the
-[LuaRocks](http://github.com/luarocks/luarocks) project. It does not claim to
-be the best Lua coding style in the planet, but it is used successfully in a
-long-running project, and we do provide rationale for many of the design
-decisions listed below.
+Two tools enforce most of these rules, so you don't have to check them by hand:
 
-The list of recommendations in this document was based on the ones mentioned
-in the following style guides: (sometimes copying material verbatim, sometimes
-giving the opposite advice! :) )
+* [StyLua](https://github.com/JohnnyMorganz/StyLua) formats code.
+* [Selene](https://github.com/Kampfkarren/selene) lints it, using the `roblox`
+standard library.
 
+When this guide and the formatter disagree, the formatter's output is correct
+and this guide should be fixed.
+
+> **Draft choice:** Lines marked like this are choices made for the first
+draft. Confirm or change them, then delete the marker.
+
+Other sources this guide borrows from:
+
+* https://roblox.github.io/lua-style-guide/
+* https://luau.org/
 * https://github.com/Olivine-Labs/lua-style-guide/
-* https://github.com/zaki/lua-style-guide
 * http://lua-users.org/wiki/LuaStyleGuide
-* http://sputnik.freewisdom.org/en/Coding_Standard
-* https://gist.github.com/catwell/b3c01dbea413aa78675740546dfd5ce2
+
+## Contents
+
+* [Indentation and formatting](#indentation-and-formatting)
+* [Naming](#naming)
+* [Services](#services)
+* [Requiring modules](#requiring-modules)
+* [Type annotations](#type-annotations)
+* [Documentation](#documentation)
+* [Tables](#tables)
+* [Strings](#strings)
+* [Functions](#functions)
+* [Variables](#variables)
+* [Conditional expressions](#conditional-expressions)
+* [Blocks](#blocks)
+* [Spacing](#spacing)
+* [Client and server](#client-and-server)
+* [Events and cleanup](#events-and-cleanup)
+* [Yielding and the task library](#yielding-and-the-task-library)
+* [Errors](#errors)
+* [Modules](#modules)
+* [Classes](#classes)
+* [File structure](#file-structure)
+* [Static checking](#static-checking)
 
 ## Indentation and formatting
 
-* Let's address the elephant in the room first. LuaRocks is indented with 3 spaces.
+* Indent with tabs, one tab per level. Do not mix tabs and spaces for
+indentation.
 
 ```lua
-for i, pkg in ipairs(packages) do
-   for name, version in pairs(pkg) do
-      if name == searched then
-         print(version)
-      end
-   end
+for _, player in Players:GetPlayers() do
+	for itemName, count in inventories[player] do
+		if count > 0 then
+			print(itemName)
+		end
+	end
 end
 ```
 
-> **Rationale:** There is no agreement in the Lua community as for indentation, so
-3 spaces lies nicely as a middle ground between the 2-space camp and the
-4-space camp. Also, for a language that nests with `do`/`end` blocks, it
-produces pleasant-looking block-closing staircases, as in the example above.
+> **Rationale:** Tabs are the Roblox Studio script editor default and StyLua's
+default, so code written in Studio and code formatted by StyLua look the same.
+Each reader can choose how wide a tab looks.
 
-* One should not use tabs for indentation, or mix it with spaces.
+> **Draft choice:** Tabs, displayed as 4 columns. Some Roblox teams use 4
+spaces instead. Either works if StyLua enforces it.
+
+* Keep lines to 120 columns or fewer. StyLua wraps longer lines for you. If a
+wrapped line is still hard to read, split the expression into named local
+variables.
+
+> **Draft choice:** 120 columns, which is StyLua's default.
 
 * Use LF (Unix) line endings.
 
-## Documentation
+* Run StyLua before committing. Do not hand-format around it.
 
-* Document function signatures using
-[LDoc](https://stevedonovan.github.io/ldoc/). Specifying typing information
-after each parameter or return value is a nice plus.
+## Naming
+
+* Use the case that matches what a name refers to:
+
+| Kind | Case | Example |
+| --- | --- | --- |
+| Local variables and parameters | `camelCase` | `local playerCount = 0` |
+| Functions and methods | `camelCase` | `local function getHealth()`, `function Weapon:fire()` |
+| Services | `PascalCase`, same as the service name | `local Players = game:GetService("Players")` |
+| Classes | `PascalCase` | `local Weapon = {}` |
+| Required modules | `PascalCase`, same as the ModuleScript | `local Inventory = require(...)` |
+| Types | `PascalCase` | `export type ItemData = { ... }` |
+| Constants | `SCREAMING_SNAKE_CASE` | `local MAX_HEALTH = 100` |
+| Private fields and methods | leading `_` then `camelCase` | `self._connections` |
+| Instances you create or find | `camelCase` local, `PascalCase` `Name` | `local spawnPart = workspace.SpawnPart` |
+
+> **Rationale:** Roblox's own API uses `PascalCase` for services, classes,
+properties and methods. Using `camelCase` for your own locals and functions
+makes it clear at a glance which names are yours and which come from the
+engine.
+
+> **Draft choice:** `camelCase` for methods on your own classes. Roblox's
+built-in methods are `PascalCase` (`part:Destroy()`), and some teams match
+that. Pick one and keep it.
 
 ```lua
---- Load a local or remote manifest describing a repository.
--- All functions that use manifest tables assume they were obtained
--- through either this function or load_local_manifest.
--- @param repo_url string: URL or pathname for the repository.
--- @param lua_version string: Lua version in "5.x" format, defaults to installed version.
--- @return table or (nil, string, [string]): A table representing the manifest,
--- or nil followed by an error message and an optional error code.
-function manif.load_manifest(repo_url, lua_version)
-   -- code
-end
+-- bad
+local players = game:GetService("Players")
+local Player_Count = 0
+local function GetHealth() end
+local maxhealth = 100
+
+-- good
+local Players = game:GetService("Players")
+local playerCount = 0
+local function getHealth() end
+local MAX_HEALTH = 100
 ```
 
-* Use `TODO` and `FIXME` tags in comments. `TODO` indicates a missing feature
-to be implemented later. `FIXME` indicates a problem in the existing code
-(inefficient implementation, bug, unnecessary code, etc).
+* Acronyms only capitalize the first letter: `HttpService`, `jsonData`,
+`UiController`, not `JSONData` or `UIController`. This matches most Roblox
+names, such as `HttpService`. Engine names that break the rule, such as
+`UIListLayout`, keep their own spelling.
+
+* Prefer `is`, `has`, `can` or `should` for booleans and for functions that
+return booleans:
 
 ```lua
--- TODO: implement method
-local function something()
-   -- FIXME: check conditions
+-- bad
+local function alive(humanoid: Humanoid): boolean
+	return humanoid.Health > 0
+end
+
+-- good
+local function isAlive(humanoid: Humanoid): boolean
+	return humanoid.Health > 0
 end
 ```
-
-* Prefer LDoc comments over the function that explain _what_ the function does
-than inline comments inside the function that explain _how_ it does it. Ideally,
-the implementation should be simple enough so that comments aren't needed. If
-the function grows complex, split it into multiple functions so that their names
-explain what each part does.
-
-## Variable names
 
 * Variable names with larger scope should be more descriptive than those with
-smaller scope. One-letter variable names should be avoided except for very
-small scopes (less than ten lines) or for iterators.
+smaller scope. Avoid one-letter names except for very small scopes (under ten
+lines) or loop counters.
 
-* `i` should be used only as a counter variable in for loops (either numeric for
-or `ipairs`).
+* `i` should be used only as a counter in numeric `for` loops or when iterating
+an array.
 
-* Prefer more descriptive names than `k` and `v` when iterating with `pairs`,
-unless you are writing a function that operates on generic tables.
+* Prefer descriptive names over `k` and `v` when iterating, unless the function
+works on any table.
 
-* Use `_` for ignored variables (e.g. in for loops:)
+* Use `_` for values you ignore:
 
 ```lua
-for _, item in ipairs(items) do
-   do_something_with_item(item)
+for _, item in items do
+	giveItem(player, item)
 end
 ```
 
-* Variables and function names should use `snake_case`.
+* Give instances you create a `Name`, so they are easy to find in the Explorer:
 
 ```lua
--- bad
-local OBJEcttsssss = {}
-local thisIsMyObject = {}
-local c = function()
-   -- ...stuff...
-end
-
--- good
-local this_is_my_object = {}
-
-local function do_that_thing()
-   -- ...stuff...
-end
+local folder = Instance.new("Folder")
+folder.Name = "Projectiles"
+folder.Parent = workspace
 ```
 
-> **Rationale:** The standard library uses lowercase APIs, with `joinedlowercase`
-names, but this does not scale too well for more complex APIs. `snake_case`
-tends to look good enough and not too out-of-place along side the standard
-APIs.
+* Do not use names that start with `_` followed by an uppercase letter (such as
+`_G` or `_VERSION`). Luau reserves them.
 
-* When doing OOP, classes should use `CamelCase`. Acronyms (e.g. XML) should
-only uppercase the first letter (`XmlDocument`). Methods use `snake_case` too.
-In LuaRocks, this is used in the `Api` object in the `luarocks.upload.api`
-module.
+## Services
 
-```lua
-for _, name in pairs(names) do
-   -- ...stuff...
-end
-```
-
-* Prefer using `is_` when naming boolean functions:
+* Get every service with `game:GetService()` at the top of the script, one per
+line, in alphabetical order. Name the local exactly like the service.
 
 ```lua
 -- bad
-local function evil(alignment)
-   return alignment < 100
+local players = game.Players
+local rs = game:GetService("ReplicatedStorage")
+
+-- good
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+```
+
+> **Rationale:** `GetService` works even if a service has been renamed or has
+not been created yet, while `game.ServiceName` can fail. Keeping services at the
+top shows at a glance what a script depends on.
+
+* Use the `workspace` global, not `game:GetService("Workspace")` or
+`game.Workspace`.
+
+* Do not call `GetService` inside functions or loops. Use the local you got at
+the top.
+
+* Order the top of every script like this, with a blank line between groups:
+  1. `--!strict` and other directives
+  2. Services
+  3. Required modules
+  4. Constants
+  5. Module-level variables
+  6. Functions
+  7. Event connections and the code that runs on start
+  8. `return` (ModuleScripts only)
+
+## Requiring modules
+
+* Require modules by their instance path, starting from a service local or
+`script`. Do not require by asset ID or by string.
+
+```lua
+-- bad
+local Inventory = require("Inventory")
+local Inventory = require(game.ReplicatedStorage.Shared.Inventory)
+local Inventory = require(1234567890)
+
+-- good
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+```
+
+* On the client, wait for replicated instances before you use them. Use
+`WaitForChild` on the top-level folder; the children of a ModuleScript's
+ancestors replicate with it.
+
+```lua
+-- LocalScript
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Inventory = require(Shared.Inventory)
+```
+
+> **Draft choice:** `WaitForChild` only on the top-level folder, not on every
+level of the path. This is safe when the folder's contents ship with it, which
+is true for anything placed in Studio or synced by Rojo.
+
+* Use `script.Parent` only for modules in the same package as the current
+script, and never more than two levels up. Past that, start from a service.
+
+```lua
+-- good
+local Signal = require(script.Parent.Signal)
+```
+
+* Name the local after the ModuleScript, and do not rename modules:
+
+```lua
+-- bad
+local inv = require(ReplicatedStorage.Shared.Inventory)
+
+-- good
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
+```
+
+> **Rationale:** Code is easier to read if you don't have to scroll to the top
+to check what a module was called.
+
+* Always call `require` with parentheses: it is a function call.
+
+## Type annotations
+
+* Start every script with `--!strict`.
+
+```lua
+--!strict
+local Players = game:GetService("Players")
+```
+
+> **Rationale:** Strict mode catches typos, `nil` access and wrong argument
+types in Studio's Script Analysis before the game runs.
+
+> **Draft choice:** `--!strict` everywhere. If a script can't pass strict mode,
+it may use `--!nonstrict` with a comment saying why, but never `--!nocheck`.
+
+* Annotate the type of every parameter and the return type of every function a
+module exposes. Annotate local functions too, unless they are short callbacks.
+
+```lua
+-- bad
+function Inventory.addItem(player, itemName, count)
+	-- ...
 end
 
 -- good
-local function is_evil(alignment)
-   return alignment < 100
+function Inventory.addItem(player: Player, itemName: string, count: number): boolean
+	-- ...
 end
 ```
 
-* `UPPER_CASE` is to be used sparingly, with "constants" only.
+* Let Luau infer the types of local variables. Annotate a local only when
+inference gets it wrong, or when it starts as `nil` or an empty table.
 
-> **Rationale:** "Sparingly", since Lua does not have real constants. This
-notation is most useful in libraries that bind C libraries, when bringing over
-constants from C.
+```lua
+local health = 100 -- inferred as number
+local target: Model? = nil
+local scores: { [Player]: number } = {}
+```
 
-* Do not use uppercase names starting with `_`, they are reserved by Lua.
+* Use `?` for values that can be `nil`, and check them before use.
+
+```lua
+local function getCharacterRoot(player: Player): BasePart?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+
+	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+```
+
+* Name types in `PascalCase`. Export types other scripts need with
+`export type`, and declare them near the top of the module, after the requires.
+
+```lua
+export type ItemData = {
+	name: string,
+	price: number,
+	isStackable: boolean,
+}
+```
+
+* Use `::` casts sparingly, and only when you know more than the type checker,
+such as after `FindFirstChild` or `WaitForChild`. Do not cast to `any` to
+silence an error.
+
+* Prefer type annotations over runtime `assert(typeof(x) == "...")` checks for
+calls between your own scripts. Do check types at runtime on anything that
+comes from a client; see [Client and server](#client-and-server).
+
+## Documentation
+
+* Write a comment above each public function that says _what_ it does and
+anything a caller must know. Types already document the parameters, so do not
+repeat them.
+
+```lua
+-- Adds `count` of an item to the player's inventory.
+-- Returns false if the inventory is full.
+function Inventory.addItem(player: Player, itemName: string, count: number): boolean
+	-- ...
+end
+```
+
+> **Draft choice:** Plain `--` comments. Teams that publish documentation sites
+often use [Moonwave](https://eryn.io/moonwave/) `--[=[ ]=]` blocks instead.
+
+* Prefer comments that explain _what_ and _why_ over comments inside a function
+that explain _how_. If a function needs many inside comments, split it into
+smaller functions with descriptive names.
+
+* Use `TODO` for missing work and `FIXME` for known problems in existing code.
+
+```lua
+-- TODO: save inventory to DataStore
+local function onPlayerRemoving(player: Player)
+	-- FIXME: runs twice if the server shuts down
+end
+```
 
 ## Tables
 
-* When creating a table, prefer populating its fields all at once, if possible:
+* When creating a table, fill in its fields all at once if you can:
 
 ```lua
-local player = {
-   name = "Jack",
-   class = "Rogue",
+local itemData = {
+	name = "Sword",
+	damage = 25,
 }
 ```
 
-* You can add a trailing comma to all fields, including the last one.
+* Put a trailing comma after the last field of a multi-line table.
 
-> **Rationale:** This makes the structure of your tables more evident at a glance.
-Trailing commas make it quicker to add new fields and produces shorter diffs.
+> **Rationale:** It makes adding a field a one-line change and keeps diffs short.
 
-* Use plain `key` syntax whenever possible, use `["key"]` syntax when using names
-that can't be represented as identifiers and avoid mixing representations in
-a declaration:
+* Use plain `key` syntax whenever possible. Use `["key"]` only for keys that
+are not valid identifiers, and don't mix the two in one table:
 
 ```lua
-table = {
-   ["1394-E"] = val1,
-   ["UTF-8"] = val2,
-   ["and"] = val2,
+local headers = {
+	["Content-Type"] = "application/json",
+	["X-Request-Id"] = requestId,
 }
 ```
+
+* Use dot notation for known fields and `[]` for keys held in a variable:
+
+```lua
+-- bad
+local damage = itemData["damage"]
+
+-- good
+local damage = itemData.damage
+local count = inventory[itemName]
+```
+
+* Iterate tables with generalized iteration (`for key, value in tbl do`). Use
+`ipairs` or `pairs` only when you need to make the order or the stopping rule
+explicit.
+
+> **Draft choice:** Generalized iteration by default. It is the current Luau
+recommendation, but some older codebases always spell out `ipairs` or `pairs`.
+
+* Use `table.insert`, `table.remove`, `table.clear`, `table.find` and
+`table.freeze` instead of writing your own loops.
 
 ## Strings
 
-* Use `"double quotes"` for strings; use `'single quotes'` when writing strings
-that contain double quotes.
+* Use `"double quotes"`. Use `'single quotes'` only to avoid escaping double
+quotes inside the string.
 
 ```lua
-local name = "LuaRocks"
-local sentence = 'The name of the program is "LuaRocks"'
+local itemName = "Sword"
+local message = 'They said "hello"'
 ```
 
-> **Rationale:** Double quotes are used as string delimiters in a larger number of
-programming languages. Single quotes are useful for avoiding escaping when
-using double quotes in literals.
-
-## Line lengths
-
-* There are no hard or soft limits on line lengths. Line lengths are naturally
-limited by using one statement per line. If that still produces lines that are
-too long (e.g. an expression that produces a line over 256-characters long,
-for example), this means the expression is too complex and would do better
-split into subexpressions with reasonable names.
-
-> **Rationale:** No one works on VT100 terminals anymore. If line lengths are a proxy
-for code complexity, we should address code complexity instead of using line
-breaks to fit mind-bending statements over multiple lines.
-
-## Function declaration syntax
-
-* Prefer function syntax over variable syntax. This helps differentiate between
-named and anonymous functions.
+* Use string interpolation instead of long concatenations:
 
 ```lua
 -- bad
-local nope = function(name, options)
-   -- ...stuff...
-end
+local message = "Welcome, " .. player.Name .. "! You have " .. coins .. " coins."
 
 -- good
-local function yup(name, options)
-   -- ...stuff...
-end
+local message = `Welcome, {player.Name}! You have {coins} coins.`
 ```
 
-* Perform validation early and return as early as possible.
+## Functions
+
+* Use function declaration syntax for named functions. Keep `local function`
+for functions used only in this script.
 
 ```lua
 -- bad
-local function is_good_name(name, options, arg)
-   local is_good = #name > 3
-   is_good = is_good and #name < 30
-
-   -- ...stuff...
-
-   return is_good
+local onTouched = function(hit: BasePart)
+	-- ...
 end
 
 -- good
-local function is_good_name(name, options, args)
-   if #name < 3 or #name > 30 then
-      return false
-   end
-
-   -- ...stuff...
-
-   return true
+local function onTouched(hit: BasePart)
+	-- ...
 end
 ```
 
-## Function calls
-
-* Even though Lua allows it, do not omit parenthesis for functions that take a
-unique string literal argument. 
+* Validate early and return as early as possible:
 
 ```lua
 -- bad
-local data = get_data"KRP"..tostring(area_number)
--- good
-local data = get_data("KRP"..tostring(area_number))
-local data = get_data("KRP")..tostring(area_number)
-```
+local function isValidName(name: string): boolean
+	local isValid = #name > 3
+	isValid = isValid and #name < 30
 
-> **Rationale:** It is not obvious at a glace what the precedence rules are
-when omitting the parentheses in a function call. Can you quickly tell which
-of the two "good" examples in equivalent to the "bad" one? (It's the second
-one).
+	-- ...stuff...
 
-* You should not omit parenthesis for functions that take a unique table
-argument on a single line. You may do so for table arguments that span several
-lines.
-
-```lua
-local an_instance = a_module.new {
-   a_parameter = 42,
-   another_parameter = "yay",
-}
-```
-
-> **Rationale:** The use as in `a_module.new` above occurs alone in a statement,
-so there are no precedence issues.
-
-## Table attributes
-
-* Use dot notation when accessing known properties.
-
-```lua
-local luke = {
-   jedi = true,
-   age = 28,
-}
-
--- bad
-local is_jedi = luke["jedi"]
+	return isValid
+end
 
 -- good
-local is_jedi = luke.jedi
-```
+local function isValidName(name: string): boolean
+	if #name < 3 or #name > 30 then
+		return false
+	end
 
-* Use subscript notation `[]` when accessing properties with a variable or if using a table as a list.
+	-- ...stuff...
 
-```lua
-local vehicles = load_vehicles_from_disk("vehicles.dat")
-
-if vehicles["Porsche"] then
-   porsche_handler(vehicles["Porsche"])
-   vehicles["Porsche"] = nil
-end
-for name, cars in pairs(vehicles) do
-   regular_handler(cars)
+	return true
 end
 ```
 
-> **Rationale:** Using dot notation makes it clearer that the given key is meant
-to be used as a record/object field.
-
-## Functions in tables
-
-* When declaring modules and classes, declare functions external to the table definition:
-
-```lua
-local my_module = {}
-
-function my_module.a_function(x)
-   -- code
-end
-```
-
-* When declaring metatables, declare function internal to the table definition.
-
-```lua
-local version_mt = {
-   __eq = function(a, b)
-      -- code
-   end,
-   __lt = function(a, b)
-      -- code
-   end,
-}
-```
-
-> **Rationale:** Metatables contain special behavior that affect the tables
-they're assigned (and are used implicitly at the call site), so it's good to
-be able to get a view of the complete behavior of the metatable at a glance.
-
-This is not as important for objects and modules, which usually have way more
-code, and which don't fit in a single screen anyway, so nesting them inside
-the table does not gain much: when scrolling a longer file, it is more evident
-that `check_version` is a method of `Api` if it says `function Api:check_version()`
-than if it says `check_version = function()` under some indentation level.
-
-## Variable declaration
-
-* Always use `local` to declare variables. 
+* Always use parentheses on calls, even with a single string or table argument:
 
 ```lua
 -- bad
-superpower = get_superpower()
+local Players = game:GetService "Players"
+local weapon = Weapon.new { damage = 10 }
 
 -- good
-local superpower = get_superpower()
+local Players = game:GetService("Players")
+local weapon = Weapon.new({ damage = 10 })
 ```
 
-> **Rationale:** Not doing so will result in global variables to avoid polluting
-the global namespace. 
+> **Rationale:** Without parentheses it is not obvious what the precedence is,
+and StyLua adds them anyway.
 
-## Variable scope
-
-* Assign variables with the smallest possible scope.
+* Use method syntax (`:`) to call methods:
 
 ```lua
 -- bad
-local function good()
-   local name = get_name()
+part.Destroy(part)
 
-   test()
-   print("doing stuff..")
+-- good
+part:Destroy()
+```
 
-   --...other stuff...
+## Variables
 
-   if name == "test" then
-      return false
-   end
+* Always use `local`. Never create globals, and do not use `_G` or `shared` to
+pass data between scripts; use a ModuleScript instead.
 
-   return name
+```lua
+-- bad
+coins = 0
+_G.coins = 0
+
+-- good
+local coins = 0
+```
+
+> **Rationale:** Globals are hard to trace and can be changed from anywhere. A
+local stays in one script, so you can see everything that uses it.
+
+* Declare variables in the smallest scope possible, close to where they are
+used.
+
+```lua
+-- bad
+local function getDisplayName(player: Player): string?
+	local name = player.DisplayName
+
+	loadProfile(player)
+	print("loading...")
+
+	-- ...other stuff...
+
+	if name == "" then
+		return nil
+	end
+
+	return name
 end
 
 -- good
-local bad = function()
-   test()
-   print("doing stuff..")
+local function getDisplayName(player: Player): string?
+	loadProfile(player)
+	print("loading...")
 
-   --...other stuff...
+	-- ...other stuff...
 
-   local name = get_name()
+	local name = player.DisplayName
 
-   if name == "test" then
-      return false
-   end
+	if name == "" then
+		return nil
+	end
 
-   return name
+	return name
 end
 ```
 
-> **Rationale:** Lua has proper lexical scoping. Declaring the function later means that its
-scope is smaller, so this makes it easier to check for the effects of a variable.
+> **Rationale:** Luau has lexical scoping. Declaring a variable later gives it a
+smaller scope, so it's easier to check everything that can affect it.
+
+* Avoid shadowing a variable from an outer scope with the same name.
 
 ## Conditional expressions
 
-* False and nil are falsy in conditional expressions. Use shortcuts when you
-can, unless you need to know the difference between false and nil.
+* `false` and `nil` are falsy. Use the shortcut unless you need to tell `false`
+and `nil` apart:
 
 ```lua
 -- bad
-if name ~= nil then
-   -- ...stuff...
+if character ~= nil then
+	-- ...
 end
 
 -- good
-if name then
-   -- ...stuff...
+if character then
+	-- ...
 end
 ```
 
-* Avoid designing APIs which depend on the difference between `nil` and `false`.
+* Avoid designing APIs that depend on the difference between `nil` and `false`.
 
-* Use the `and`/`or` idiom for the pseudo-ternary operator when it results in
-more straightforward code. When nesting expressions, use parentheses to make it
-easier to scan visually:
+* Use `if`-expressions instead of the `and`/`or` trick when choosing between
+two values:
 
 ```lua
-local function default_name(name)
-   -- return the default "Waldo" if name is nil
-   return name or "Waldo"
-end
+-- bad
+local label = isVip and "VIP" or "Player"
 
-local function brew_coffee(machine)
-   return (machine and machine.is_loaded) and "coffee brewing" or "fill your water"
-end
+-- good
+local label = if isVip then "VIP" else "Player"
 ```
 
-Note that the `x and y or z` as a substitute for `x ? y : z` does not work if
-`y` may be `nil` or `false` so avoid it altogether for returning booleans or
-values which may be nil.
+> **Rationale:** `x and y or z` returns `z` when `y` is `false` or `nil`, which
+is a common bug. Luau's `if`-expression has no such trap.
+
+* `or` for a default value is fine: `local speed = options.speed or 16`.
 
 ## Blocks
 
-* Use single-line blocks only for `then return`, `then break` and `function return` (a.k.a "lambda") constructs:
-
-```lua
--- good
-if test then break end
-
--- good
-if not ok then return nil, "this failed for this reason: " .. reason end
-
--- good
-use_callback(x, function(k) return k.last end)
-
--- good
-if test then
-  return false
-end
-
--- bad
-if test < 1 and do_complicated_function(test) == false or seven == 8 and nine == 10 then do_other_complicated_function() end
-
--- good
-if test < 1 and do_complicated_function(test) == false or seven == 8 and nine == 10 then
-   do_other_complicated_function() 
-   return false 
-end
-```
-
-* Separate statements onto multiple lines. Do not use semicolons as statement terminators.
+* Always put the body of a block on its own lines, even for `return` or `break`:
 
 ```lua
 -- bad
-local whatever = "sure";
-a = 1; b = 2
+if not character then return end
 
 -- good
-local whatever = "sure"
-a = 1
-b = 2
+if not character then
+	return
+end
 ```
+
+> **Draft choice:** No single-line blocks, because StyLua's default expands
+them. If you prefer one-liners for guard clauses, set
+`collapse_simple_statement` in `stylua.toml`.
+
+* Use `continue` to skip to the next loop iteration instead of wrapping the
+whole body in an `if`:
+
+```lua
+for _, player in Players:GetPlayers() do
+	if not player.Character then
+		continue
+	end
+
+	-- ...
+end
+```
+
+* One statement per line. Do not use semicolons.
 
 ## Spacing
 
-* Use a space after `--`. 
+StyLua handles spacing. For reference, the rules it applies are:
 
-```lua
---bad
--- good
-```
-
-* Always put a space after commas and between operators and assignment signs:
-
-```lua
--- bad
-local x = y*9
-local numbers={1,2,3}
-numbers={1 , 2 , 3}
-numbers={1 ,2 ,3}
-local strings = { "hello"
-                , "Lua"
-                , "world"
-                }
-dog.set( "attr",{
-  age="1 year",
-  breed="Bernese Mountain Dog"
-})
-
--- good
-local x = y * 9
-local numbers = {1, 2, 3}
-local strings = {
-   "hello",
-   "Lua",
-   "world",
-}
-dog.set("attr", {
-   age = "1 year",
-   breed = "Bernese Mountain Dog",
-})
-```
-
-* Indent tables and functions according to the start of the line, not the construct:
+* A space after `--`.
+* A space after commas, and around operators (including `..`) and `=`.
+* Spaces inside braces of single-line tables: `{ 1, 2, 3 }`.
+* No space between a function name and its `(`.
+* Multi-line tables and function bodies indented from the start of the line,
+not aligned to the opening construct:
 
 ```lua
 -- bad
-local my_table = {
-                    "hello",
-                    "world",
-                 }
-using_a_callback(x, function(...)
-                       print("hello")
-                    end)
+local spawnPoints = { workspace.SpawnA,
+                      workspace.SpawnB }
 
 -- good
-local my_table = {
-   "hello",
-   "world",
+local spawnPoints = {
+	workspace.SpawnA,
+	workspace.SpawnB,
 }
-using_a_callback(x, function(...)
-   print("hello")
+```
+
+* One blank line between functions and between the groups at the top of a
+script.
+
+* Do not align `=` signs across lines.
+
+```lua
+-- bad
+local health      = 100
+local walkSpeed   = 16
+
+-- good
+local health = 100
+local walkSpeed = 16
+```
+
+> **Rationale:** Aligning adds noise to diffs every time a longer name is added.
+
+## Client and server
+
+* Put code where it runs:
+
+| Code | Script type | Location |
+| --- | --- | --- |
+| Server only | `Script` | `ServerScriptService` |
+| Server-only modules and assets | `ModuleScript` | `ServerStorage` |
+| Client only | `LocalScript` | `StarterPlayer.StarterPlayerScripts` (or `StarterCharacterScripts` if it must reset with the character) |
+| Shared by server and client | `ModuleScript` | `ReplicatedStorage` |
+| Remotes | `RemoteEvent`, `RemoteFunction` | A `Remotes` folder in `ReplicatedStorage` |
+
+* Never put secrets, server logic or anything clients should not read in
+`ReplicatedStorage` or `Workspace`. Clients can read everything that
+replicates.
+
+* Never trust the client. Every handler for a `RemoteEvent` or
+`RemoteFunction` on the server must check the types and values of its
+arguments, and check that the player is allowed to do what they ask.
+
+```lua
+-- bad
+buyItemRemote.OnServerEvent:Connect(function(player, itemName, price)
+	removeCoins(player, price)
+	giveItem(player, itemName)
+end)
+
+-- good
+buyItemRemote.OnServerEvent:Connect(function(player: Player, itemName: unknown)
+	if typeof(itemName) ~= "string" then
+		return
+	end
+
+	local item = ItemCatalog[itemName]
+	if not item or getCoins(player) < item.price then
+		return
+	end
+
+	removeCoins(player, item.price)
+	giveItem(player, itemName)
 end)
 ```
 
-> **Rationale:** This keep indentation levels aligned at predictable places. You don't
-need to realign the entire block if something in the first line changes (such as
-replacing `x` with `xy` in the `using_a_callback` example above).
+> **Rationale:** Exploiters can fire any remote with any arguments. The server
+must decide prices, damage and results itself.
 
-* The concatenation operator gets a pass for avoiding spaces:
+* Type remote arguments received on the server as `unknown` and narrow them
+with `typeof` before use.
 
-```lua
--- okay
-local message = "Hello, "..user.."! This is your day # "..day.." in our platform!"
-```
+* Avoid `RemoteFunction:InvokeClient()`. If the client errors or never answers,
+the server thread hangs or errors. Use a `RemoteEvent` and let the client fire
+back.
 
-> **Rationale:** Being at the baseline, the dots already provide some visual spacing.
+* Use `RunService:IsServer()` or `RunService:IsClient()` only in shared modules
+that truly must behave differently on each side. Prefer separate modules.
 
-* No spaces after the name of a function in a declaration or in its arguments:
+## Events and cleanup
 
-```lua
--- bad
-local function hello ( name, language )
-   -- code
-end
-
--- good
-local function hello(name, language)
-   -- code
-end
-```
-
-* Add blank lines between functions:
+* Keep every connection you make to something that outlives the current object,
+and disconnect it when you're done.
 
 ```lua
 -- bad
-local function foo()
-   -- code
-end
-local function bar()
-   -- code
+function Weapon.new(tool: Tool)
+	local self = setmetatable({}, Weapon)
+	tool.Activated:Connect(function()
+		self:fire()
+	end)
+	return self
 end
 
 -- good
-local function foo()
-   -- code
+function Weapon.new(tool: Tool)
+	local self = setmetatable({}, Weapon)
+	self._connections = {}
+
+	table.insert(
+		self._connections,
+		tool.Activated:Connect(function()
+			self:fire()
+		end)
+	)
+
+	return self
 end
 
-local function bar()
-   -- code
+function Weapon.destroy(self: Weapon)
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
 end
 ```
 
-* Avoid aligning variable declarations:
+> **Rationale:** A connection keeps its function, and everything the function
+refers to, alive. Forgotten connections are the most common memory leak in
+Roblox games.
+
+* Give every class that connects to events or creates instances a `destroy`
+method that cleans up all of it.
+
+> **Draft choice:** A plain table of connections, as shown. For bigger projects
+a cleanup library such as [Trove](https://sleitnick.github.io/RbxUtil/api/Trove/)
+or [Janitor](https://howmanysmall.github.io/Janitor/) is fine; pick one and use
+it everywhere.
+
+* Calling `Destroy()` on an instance disconnects the connections to that
+instance's own events, so you don't need to track those separately. You do
+need to track connections to anything else, such as `Players`, `RunService`,
+other instances or your own signals.
+
+* Clean up per-player data when the player leaves:
+
+```lua
+local playerData: { [Player]: PlayerData } = {}
+
+Players.PlayerRemoving:Connect(function(player: Player)
+	playerData[player] = nil
+end)
+```
+
+* Use `Once` for connections that only need to fire one time.
+
+* Handle players who joined before your `PlayerAdded` connection was made:
+
+```lua
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+```
+
+* Prefer `RunService.Heartbeat` (or `PreRender` and `PreSimulation` where they
+fit) over a `while true do task.wait() end` loop for per-frame work, and
+disconnect the connection when it's no longer needed.
+
+## Yielding and the task library
+
+* Use `task.wait`, `task.spawn`, `task.defer` and `task.delay`. Do not use the
+deprecated `wait`, `spawn` and `delay`.
 
 ```lua
 -- bad
-local a               = 1
-local long_identifier = 2
+wait(1)
+spawn(doWork)
 
 -- good
-local a = 1
-local long_identifier = 2
+task.wait(1)
+task.spawn(doWork)
 ```
 
-> **Rationale:** This produces extra diffs which add noise to `git blame`.
+> **Rationale:** The old functions throttle and resume at unpredictable times.
+The `task` library is precise, and Selene flags the old ones.
 
-* Alignment is occasionally useful when logical correspondence is to be highlighted:
+* Say in a function's comment if it can yield, so callers know it may not
+return right away. Metamethods must never yield.
 
-```lua
--- okay
-sys_command(form, UI_FORM_UPDATE_NODE, "a",      FORM_NODE_HIDDEN,  false)
-sys_command(form, UI_FORM_UPDATE_NODE, "sample", FORM_NODE_VISIBLE, false)
-```
-
-## Typing
-
-* In non-performance critical code, it can be useful to add type-checking assertions
-for function arguments:
-
-```lua
-function manif.load_manifest(repo_url, lua_version)
-   assert(type(repo_url) == "string")
-   assert(type(lua_version) == "string" or not lua_version)
-
-   -- ...
-end
-```
-
-> **Rationale:** This is a practice adopted early on in the development of LuaRocks
-that has shown to be beneficial in many occasions.
-
-* Use the standard functions for type conversion, avoid relying on coercion:
-
-```lua
--- bad
-local total_score = review_score .. ""
-
--- good
-local total_score = tostring(review_score)
-```
+* Give `WaitForChild` a timeout when the instance might never appear, and
+handle the `nil` result.
 
 ## Errors
 
-* Functions that can fail for reasons that are expected (e.g. I/O) should
-return `nil` and a (string) error message on error, possibly followed by other
-return values such as an error code.
+* Wrap calls that can fail for reasons outside your control in `pcall`, such as
+DataStore, HTTP, MarketplaceService and TeleportService calls. Retry where it
+makes sense, and log the error.
 
-* On errors such as API misuse, an error should be thrown, either with `error()`
-or `assert()`.
+```lua
+local ok, result = pcall(function()
+	return coinStore:GetAsync(tostring(player.UserId))
+end)
+
+if not ok then
+	warn(`Could not load coins for {player.Name}: {result}`)
+	return
+end
+```
+
+* For your own functions that can fail in expected ways, return a value that
+says so (`nil`, `false`, or `nil` plus an error message) instead of throwing.
+
+* Throw with `error()` or `assert()` for programmer mistakes, such as calling an
+API the wrong way.
+
+* Use `warn` for problems a developer should see, and `print` only while
+debugging. Remove debugging prints before committing.
 
 ## Modules
 
-Follow [these guidelines](http://hisham.hm/2014/01/02/how-to-write-lua-modules-in-a-post-module-world/) for writing modules. In short:
-
-* Always require a module into a local variable named after the last component of the module’s full name.
+* A ModuleScript defines one table, named after the ModuleScript, and returns
+it at the end:
 
 ```lua
-local bar = require("foo.bar") -- requiring the module
+--!strict
+local Inventory = {}
 
-bar.say("hello") -- using the module
+function Inventory.addItem(player: Player, itemName: string, count: number): boolean
+	-- ...
+	return true
+end
+
+return Inventory
 ```
 
-* Don’t rename modules arbitrarily:
+* Use `local function` for functions only this module uses. Put public
+functions on the module table with dot syntax.
+
+> **Rationale:** You can tell from the syntax alone whether a function is
+public.
+
+* Do not set globals in a module.
+
+* Requiring a module should have no side effects other than requiring other
+modules and building its table. Do not connect events or start loops at
+require time; provide a `start()` or `init()` function that the entry script
+calls.
+
+* Keep module state to what the module must own. If a module needs
+configuration, make a constructor instead of a setting that changes the module
+for everyone:
 
 ```lua
 -- bad
-local skt = require("socket")
-```
-
-> **Rationale:** Code is much harder to read if we have to keep going back to the top
-to check how you chose to call a module.
-
-* Start a module by declaring its table using the same all-lowercase local
-name that will be used to require it. You may use an LDoc comment to identify
-the whole module path.
-
-```lua
---- @module foo.bar
-local bar = {}
-```
-
-* Try to use names that won't clash with your local variables. For instance, don't
-name your module something like “size”.
-
-* Use `local function` to declare _local_ functions only: that is, functions
-that won’t be accessible from outside the module.
-
-That is, `local function helper_foo()` means that `helper_foo` is really local.
-
-* Public functions are declared in the module table, with dot syntax:
-
-```lua
-function bar.say(greeting)
-   print(greeting)
-end
-```
-
-> **Rationale:** Visibility rules are made explicit through syntax. 
-
-* Do not set any globals in your module and always return a table in the end.
-
-* If you would like your module to be used as a function, you may set the
-`__call` metamethod on the module table instead.
-
-> **Rationale:** Modules should return tables in order to be amenable to have their
-contents inspected via the Lua interactive interpreter or other tools.
-
-* Requiring a module should cause no side-effect other than loading other
-modules and returning the module table.
-
-* A module should not have state (this still needs to be fixed for some
-LuaRocks modules). If a module needs configuration, turn it into a factory.
-For example, do not make something like this:
-
-```lua
--- bad
-local mp = require "MessagePack"
-mp.set_integer("unsigned")
-```
-
-and do something like this instead:
-
-```lua
--- good
-local messagepack = require("messagepack")
-local mpack = messagepack.new({integer = "unsigned"})
-```
-
-* The invocation of require should look like a regular Lua function call, because it is.
-
-```lua
--- bad
-local bla = require "bla"
+local Spawner = require(ServerStorage.Spawner)
+Spawner.setInterval(5)
 
 -- good
-local bla = require("bla")
+local Spawner = require(ServerStorage.Spawner)
+local spawner = Spawner.new({ interval = 5 })
 ```
 
-> **Rationale:** This makes it explicit that require is a function call and not a keyword. Many other languages employ keywords for this purpose, so having a "special syntax" for require would trip up Lua newcomers.
+## Classes
 
-## OOP
-
-* Create classes like this:
+* Write classes like this:
 
 ```lua
---- @module myproject.myclass
-local myclass = {}
+--!strict
+local Weapon = {}
+Weapon.__index = Weapon
 
--- class table
-local MyClass = {}
+export type Weapon = typeof(setmetatable(
+	{} :: {
+		damage: number,
+		_connections: { RBXScriptConnection },
+	},
+	Weapon
+))
 
-function MyClass:some_method()
-   -- code
+function Weapon.new(damage: number): Weapon
+	local self = setmetatable({
+		damage = damage,
+		_connections = {},
+	}, Weapon)
+
+	return self
 end
 
-function MyClass:another_one()
-   self:some_method()
-   -- more code
+function Weapon.fire(self: Weapon)
+	-- ...
 end
 
-function myclass.new()
-   local self = {}
-   setmetatable(self, { __index = MyClass })
-   return self
+function Weapon.destroy(self: Weapon)
+	for _, connection in self._connections do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
 end
 
-return myclass
+return Weapon
 ```
 
-* The class table and the class metatable should both be local. If containing
-metamethods, the metatable may be declared as a top-level local, named
-`MyClass_mt`.
+> **Draft choice:** This pattern lets `--!strict` check `self`. The more
+familiar `function Weapon:fire()` form works too, but strict mode can't check
+what `self` holds. Callers use `weapon:fire()` either way.
 
-> **Rationale:** It’s easy to see in the code above that the functions with
-`MyClass` in their signature are methods. A deeper discussion of the
-design rationale for this is found [here](http://hisham.hm/2014/01/02/how-to-write-lua-modules-in-a-post-module-world/).
+* The class table is `PascalCase` and named after the ModuleScript. Constructors
+are called `new`.
 
-* Use the method notation when invoking methods:
-
-```
--- bad 
-my_object.my_method(my_object)
--- good
-my_object:my_method()
-```
-
-> **Rationale:** This makes it explicit that the intent is to use the function as an OOP method.
-
-* Do not rely on the `__gc` metamethod to release resources other than memory.
-If your object manage resources such as files, add a `close` method to their
-APIs and do not auto-close via `__gc`. Auto-closing via `__gc` would entice
-users of your module to not close resources as soon as possible. (Note that
-the standard `io` library does not follow this recommendation, and users often
-forget that not closing files immediately can lead to "too many open files"
-errors when the program runs for a while.)
-
-> **Rationale:** The garbage collector performs automatic *memory* management,
-dealing with memory only. There is no guarantees as to when the garbage
-collector will be invoked, and memory pressure does not correlate to pressure
-on other resources. 
+* Do not rely on `__gc`. Roblox doesn't call it. Give classes that hold
+resources a `destroy` method and call it.
 
 ## File structure
 
-* Lua files should be named in all lowercase.
+* Name script files in `PascalCase`, after the module or system they hold:
+`Inventory.luau`, `WeaponController.luau`.
 
-* Lua files should be in a top-level `src` directory. The main library file
-should be called `modulename.lua`.
+* Use the `.luau` extension. If you sync with
+[Rojo](https://rojo.space/), use `.server.luau` for Scripts and
+`.client.luau` for LocalScripts.
 
-* Tests should be in a top-level `spec` directory. LuaRocks uses
-[Busted](http://olivinelabs.com/busted/) for testing.
+> **Draft choice:** `.luau` files with Rojo naming, and the layout below.
 
-* Executables are in `src/bin` directory.
+```
+src/
+	server/      -> ServerScriptService
+	client/      -> StarterPlayer.StarterPlayerScripts
+	shared/      -> ReplicatedStorage.Shared
+```
 
 ## Static checking
 
-It's best if code passes [luacheck](https://github.com/mpeterv/luacheck). If
-it does not with default settings, it should provide a `.luacheckrc` with
-sensible exceptions.
-
-* luacheck warnings of class 6xx refer to whitespace issues and can be
-ignored. Do not send pull requests "fixing" trailing whitespaces.
-
-> **Rationale:** Git is paranoid about trailing whitespace due to the
-patch-file email-based workflow inherited from the Linux kernel mailing list.
-When using the Git tool proper, exceeding whitespace makes no difference
-whatsoever except for being highlighted by Git's coloring (for the aforementioned
-reasons). Git's pedantism about it has spread over the year to the syntax
-highlighting of many text editors and now everyone says they hate trailing
-whitespace without being really able to answer why (the actual cause being
-that tools complain to them about it, for no good reason).
-
-* luacheck warnings of class 211, 212, 213 (unused variable, argument or loop
-variable) should be ignored, if the unused variable was added explicitly: for
-example, sometimes it is useful, for code understandability, to spell out what
-the keys and values in a table are, even if you're only using one of them.
-Another example is a function that needs to follow a given signature for API
-reasons (e.g. a callback that follows a given format) but doesn't use some of
-its arguments; it's better to spell out in the argument what the API the
-function implements is, instead of adding `_` variables.
-
-* luacheck warning 542 (empty if branch) can also be ignored, when a sequence
-of `if`/`elseif`/`else` blocks implements a "switch/case"-style list of cases,
-and one of the cases is meant to mean "pass". For example:
+* Code must pass Selene with `std = "roblox"` and no warnings. If a rule must
+be broken, disable it on the line with a comment that says why:
 
 ```lua
-if warning >= 600 and warning <= 699 then
-   print("no whitespace warnings")
-elseif warning == 542 then
-   -- pass
-else
-   print("got a warning: "..warning)
-end
+-- selene: allow(shadowing) -- the inner player is the same player, renamed for the callback
 ```
 
-> **Rationale:** This avoids writing negated conditions in the final fallback
-case, and it's easy to add another case to the construct without having to
-edit the fallback.
+* Code must pass Luau's type checker in strict mode with no errors in Studio's
+Script Analysis window (or `luau-lsp` if you work outside Studio).
 
+* Prefix unused parameters with `_` when a function must match a signature:
+
+```lua
+remote.OnServerEvent:Connect(function(player: Player, _payload: unknown)
+	-- ...
+end)
+```
+
+* For `if`/`elseif` chains where one case does nothing, write a comment in the
+empty branch:
+
+```lua
+if state == "Idle" then
+	-- nothing to do
+elseif state == "Running" then
+	updateRunning()
+else
+	warn(`Unknown state {state}`)
+end
+```
