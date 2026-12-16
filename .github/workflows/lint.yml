@@ -9,7 +9,7 @@ jobs:
     name: StyLua
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: JohnnyMorganz/stylua-action@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -22,10 +22,11 @@ jobs:
     env:
       SELENE_VERSION: 0.29.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Selene
         run: |
           curl -sSfL -o selene.zip "https://github.com/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip"
+          mkdir -p "$HOME/.local/bin"
           unzip -q selene.zip -d "$HOME/.local/bin"
           rm selene.zip
           chmod +x "$HOME/.local/bin/selene"
