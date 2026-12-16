@@ -1,0 +1,10 @@
+# Selene settings for this style guide. The roblox std knows the Roblox globals
+# (game, workspace, Instance, task, ...) and marks wait/spawn/delay as deprecated.
+std = "roblox"
+
+[lints]
+global_usage = "deny"
+deprecated = "deny"
+incorrect_standard_library_use = "deny"
+shadowing = "warn"
+unused_variable = "warn"
